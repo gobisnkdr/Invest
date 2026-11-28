@@ -1,0 +1,40 @@
+name: Refresh Invest Desk
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["data/**"]
+  schedule:
+    - cron: "7,37 3-10 * * 1-5"    # about 08:30-16:15 IST, India hours
+    - cron: "7,37 13-21 * * 1-5"   # about 18:30-03:15 IST, US hours
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt tzdata
+      - run: python -m unittest test_engine
+      - run: python publish.py
+      - name: Save pick log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f data/picks_log.csv ]; then git add data/picks_log.csv; fi
+          git diff --cached --quiet || (git commit -m "Update pick log" && git pull --rebase && git push)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
